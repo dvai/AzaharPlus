@@ -79,8 +79,6 @@ static constexpr const char* factor_3d = citra_setting(BaseKeys::factor_3d);
 
 namespace storage {
 static constexpr const char* use_virtual_sd = citra_setting(BaseKeys::use_virtual_sd);
-static constexpr const char* use_libretro_save_path =
-    citra_setting(BaseKeys::use_libretro_save_path);
 } // namespace storage
 
 namespace input {
@@ -303,14 +301,13 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
         nullptr,
         config::category::graphics,
         {
-            { "Auto", "Auto" },
+            { "auto", "Auto" },
 #ifdef ENABLE_VULKAN
             { "Vulkan", "Vulkan" },
 #endif
 #ifdef ENABLE_OPENGL
             { "OpenGL", "OpenGL" },
 #endif
-            { "Software", "Software" },
             { nullptr, nullptr }
         },
         "auto"
@@ -389,20 +386,6 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
             { "2", "2x (800x480)" },
             { "3", "3x (1200x720)" },
             { "4", "4x (1600x960)" },
-            { "5", "5x (2000x1200)" },
-            { "6", "6x (2400x1440)" },
-            { "7", "7x (2800x1680)" },
-            { "8", "8x (3200x1920)" },
-            { "9", "9x (3600x2160)" },
-            { "10", "10x (4000x2400)" },
-            { "11", "11x (4400x2640)" },
-            { "12", "12x (4800x2880)" },
-            { "13", "13x (5200x3120)" },
-            { "14", "14x (5600x3360)" },
-            { "15", "15x (6000x3600)" },
-            { "16", "16x (6400x3840)" },
-            { "17", "17x (6800x4080)" },
-            { "18", "18x (7200x4320)" },
             { nullptr, nullptr }
         },
         "1"
@@ -607,20 +590,6 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
             { nullptr, nullptr }
         },
         config::enabled
-    },
-    {
-        config::storage::use_libretro_save_path,
-        "Save Data Location",
-        "Save Location",
-        "Choose where save data and system files are stored.",
-        nullptr,
-        config::category::storage,
-        {
-            { "LibRetro Default", "LibRetro Default" },
-            { "Azahar Default", "Azahar Default" },
-            { nullptr, nullptr }
-        },
-        "LibRetro Default"
     },
 
     // Input Category
@@ -961,8 +930,6 @@ static Settings::TextureSampling GetTextureSampling(const std::string& name) {
 }
 
 static Settings::GraphicsAPI GetGraphicsAPI(const std::string& name) {
-    if (name == "Software")
-        return Settings::GraphicsAPI::Software;
 #ifdef ENABLE_VULKAN
     if (name == "Vulkan")
         return Settings::GraphicsAPI::Vulkan;
@@ -999,7 +966,9 @@ static void ParseGraphicsOptions(void) {
         config::enabled;
 
     auto resolution = LibRetro::FetchVariable(config::graphics::resolution_factor, "1");
-    Settings::values.resolution_factor = std::stoi(resolution);
+    Settings::values.resolution_factor =
+        resolution.size() == 1 && resolution[0] >= '1' && resolution[0] <= '4'
+            ? resolution[0] - '0' : 1;
 
     Settings::values.texture_filter =
         GetTextureFilter(LibRetro::FetchVariable(config::graphics::texture_filter, "none"));
@@ -1072,35 +1041,6 @@ static void ParseLayoutOptions(void) {
 static void ParseStorageOptions(void) {
     Settings::values.use_virtual_sd = LibRetro::FetchVariable(config::storage::use_virtual_sd,
                                                               config::enabled) == config::enabled;
-
-    // Configure the file storage location
-    auto use_libretro_saves = LibRetro::FetchVariable(config::storage::use_libretro_save_path,
-                                                      "LibRetro Default") == "LibRetro Default";
-
-    if (use_libretro_saves) {
-        auto target_dir = LibRetro::GetSaveDir();
-        if (target_dir.empty()) {
-            LOG_INFO(Frontend, "No save dir provided; trying system dir...");
-            target_dir = LibRetro::GetSystemDir();
-        }
-
-        if (!target_dir.empty()) {
-            if (!target_dir.ends_with("/"))
-                target_dir += "/";
-
-            target_dir += "Azahar/";
-
-            // Ensure that this new dir exists
-            if (!FileUtil::CreateDir(target_dir)) {
-                LOG_ERROR(Frontend, "Failed to create \"{}\". Using Azahar's default paths.",
-                          target_dir);
-            } else {
-                FileUtil::SetUserPath(target_dir);
-                const auto& target_dir_result = FileUtil::GetUserPath(FileUtil::UserPath::UserDir);
-                LOG_INFO(Frontend, "User dir set to \"{}\".", target_dir_result);
-            }
-        }
-    }
 }
 
 static LibRetro::CStickFunction GetAnalogFunction(const std::string& name) {
