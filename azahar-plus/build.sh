@@ -12,10 +12,11 @@ esac
 llvm="$ndk/toolchains/llvm/prebuilt/$host/bin"
 core=azaharplus_libretro_android.so
 mkdir -p build/arm64-v8a build/jniLibs/arm64-v8a
+expected_digest=f608f1d84dd2ec39662585638a7b4273dcb3480a84e27974c483efe080c6bf2e
 archive=build/upstream.tar.gz
 if [[ -f upstream.tar.gz ]]; then
     archive=upstream.tar.gz  # Offline rebuild from the core ZIP
-elif [[ ! -f "$archive" ]]; then
+elif [[ ! -f "$archive" || "$(gzip -dc "$archive" | shasum -a 256 | cut -d' ' -f1)" != "$expected_digest" ]]; then
     upstream=build/upstream.tar.xz
     if [[ ! -f "$upstream" ]]; then
         curl -fsSL --retry 3 -o "$upstream.part" \
@@ -23,18 +24,11 @@ elif [[ ! -f "$archive" ]]; then
         mv "$upstream.part" "$upstream"
     fi
     echo "b30a9efd2d6611837c10fe95d487d04f7f886642c75896b969421b37f3f983e0  $upstream" | shasum -a 256 -c -
-    # Omit the unused key blob from both the build tree and the redistributed source.
-    python3 - "$upstream" <<'PY' | gzip -n > "$archive.part"
-import sys, tarfile
-with tarfile.open(sys.argv[1], "r|xz") as source, tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as dest:
-    for member in source:
-        if not member.name.endswith("/src/core/hw/default_keys.h"):
-            dest.addfile(member, source.extractfile(member) if member.isfile() else None)
-PY
+    xz -dc "$upstream" | gzip -n > "$archive.part"
     mv "$archive.part" "$archive"
 fi
 digest=$(gzip -dc "$archive" | shasum -a 256 | cut -d' ' -f1)
-[[ "$digest" == cc590e90a5712d9f7fb999c9d81278fbc78578cd06eb39ea4fa84b08fae8d891 ]] || {
+[[ "$digest" == "$expected_digest" ]] || {
     echo "Unexpected Azahar Plus source digest" >&2; exit 1;
 }
 base=63fe7bbe554aa30a9e5f00f2a2ff2d47b66724c2
@@ -56,8 +50,9 @@ else
     }
 fi
 printf '%s\n' "$revision" > build/REVISION
-stamp=$(shasum -a 256 "$changes" exports.map | shasum -a 256 | cut -d' ' -f1)
+stamp=$(printf '%s\n' "$digest" | cat - "$changes" exports.map | shasum -a 256 | cut -d' ' -f1)
 if [[ ! -f build/source/.patched || "$(cat build/source/.patched)" != "$stamp" ]]; then
+    rm -rf build/source
     mkdir -p build/source
     : > build/source/.patched
     tar -xzf "$archive" --strip-components 1 -C build/source
@@ -69,7 +64,7 @@ cmake -S build/source -B build/native -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
     -DANDROID_PLATFORM=android-26 -DANDROID_ABI=arm64-v8a -DANDROID_STL=c++_static \
     -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
-    -DENABLE_LIBRETRO=ON -DENABLE_BUILTIN_KEYBLOB=OFF -DENABLE_OPENGL=ON \
+    -DENABLE_LIBRETRO=ON -DENABLE_BUILTIN_KEYBLOB=ON -DENABLE_OPENGL=ON \
     -DENABLE_VULKAN=OFF -DENABLE_LTO=OFF -DCITRA_WARNINGS_AS_ERRORS=OFF -DENABLE_GDBSTUB=OFF \
     -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--version-script=$PWD/exports.map"
 cmake --build build/native --target azahar_libretro -j "${JOBS:-6}"
