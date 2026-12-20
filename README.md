@@ -1,3 +1,13 @@
+# Azahar Plus for SaveDeck
+
+This fork builds an experimental Nintendo 3DS Libretro core for SaveDeck on Android ARM64 with OpenGL ES 3.2.
+
+[Build and test the core](azahar-plus/README.md) · [Libretro source](src/citra_libretro/) · [License and notices](LICENSE.txt)
+
+Based on [AzaharPlus/AzaharPlus 2127.1-A](https://github.com/AzaharPlus/AzaharPlus/tree/63fe7bbe554aa30a9e5f00f2a2ff2d47b66724c2). The SaveDeck changes cover Android packaging, GLES rendering, resolution options, touch input and per-game storage. The original upstream README follows.
+
+---
+
 <b>AzaharPlus</b> is a fork of the Azahar 3DS emulator with extra features.
 
 Each version is the same as the corresponding version of Azahar exept for this:
