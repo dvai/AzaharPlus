@@ -62,6 +62,8 @@ printf '%s\n' "$revision" > "$out/work/GIT-COMMIT"
 echo unknown > "$out/work/GIT-TAG"
 cmake -S "$out/work" -B "$out/native" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+    "-DCMAKE_C_FLAGS=-ffile-prefix-map=\"$out/work\"=/azahar-rf" \
+    "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=\"$out/work\"=/azahar-rf" \
     -DANDROID_PLATFORM=android-26 -DANDROID_ABI=arm64-v8a -DANDROID_STL=c++_static \
     -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
     -DENABLE_LIBRETRO=ON -DENABLE_OPENGL=ON -DENABLE_VULKAN=OFF \
