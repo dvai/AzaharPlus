@@ -266,8 +266,8 @@ uintptr_t GetFramebuffer() {
 
 void retro_get_system_info(struct retro_system_info* info) {
     memset(info, 0, sizeof(*info));
-    info->library_name = "Azahar";
-    info->library_version = Common::g_build_fullname;
+    info->library_name = "Azahar RF";
+    info->library_version = "c6b535df8 SaveDeck r1";
     info->need_fullpath = true;
     info->valid_extensions = "3ds|3dsx|z3dsx|elf|axf|cci|zcci|cxi|zcxi|app|bcci|bcxi";
 }
@@ -311,8 +311,8 @@ void retro_get_system_av_info(struct retro_system_av_info* info) {
     auto geom = ComputeLayoutGeometry();
     info->geometry.base_width = geom.width;
     info->geometry.base_height = geom.height;
-    // Max must cover the largest possible layout (SideScreen at 10x = 7200).
-    info->geometry.max_width = (Core::kScreenBottomWidth + Core::kScreenTopWidth) * 10;
-    info->geometry.max_height = (Core::kScreenTopHeight + Core::kScreenBottomHeight) * 10;
+    // Max must cover the largest possible layout (SideScreen at 4x = 2880).
+    info->geometry.max_width = (Core::kScreenBottomWidth + Core::kScreenTopWidth) * 4;
+    info->geometry.max_height = (Core::kScreenTopHeight + Core::kScreenBottomHeight) * 4;
     info->geometry.aspect_ratio = (float)geom.width / (float)geom.height;
 }

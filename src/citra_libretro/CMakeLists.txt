@@ -78,6 +78,7 @@ if(ANDROID)
   target_link_libraries(citra_libretro PRIVATE libretro_common)
   # Link Android log library for __android_log_print
   target_link_libraries(citra_libretro PRIVATE log)
+  set_target_properties(citra_libretro PROPERTIES OUTPUT_NAME "azaharrf_libretro" SUFFIX "_android.so")
 endif()
 
 if(MINGW)

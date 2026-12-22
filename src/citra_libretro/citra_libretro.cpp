@@ -57,7 +57,7 @@
 
 class CitraLibRetro {
 public:
-    CitraLibRetro() : log_filter(Common::Log::Level::Debug) {}
+    CitraLibRetro() : log_filter(Common::Log::Level::Warning) {}
 
     Common::Log::Filter log_filter;
     std::unique_ptr<EmuWindow_LibRetro> emu_window;
@@ -72,6 +72,13 @@ void retro_init() {
     emu_instance = new CitraLibRetro();
     Common::Log::LibRetroStart(LibRetro::GetLoggingBackend());
     Common::Log::SetGlobalFilter(emu_instance->log_filter);
+    // Keep virtual SD and NAND in the per-game directory provided by SaveDeck.
+    auto target_dir = LibRetro::GetSaveDir();
+    if (!target_dir.empty()) {
+        if (!target_dir.ends_with("/"))
+            target_dir += "/";
+        FileUtil::SetUserPath(target_dir);
+    }
 
     LOG_DEBUG(Frontend, "Initializing core...");
 
@@ -455,8 +462,9 @@ static void context_reset() {
                               ? gladLoadGLES2Loader((GLADloadproc)load_opengl_func)
                               : gladLoadGLLoader((GLADloadproc)load_opengl_func);
 
-            if (!loaded) {
-                LOG_CRITICAL(Frontend, "Glad failed to load (frontend-provided symbols)!");
+            if (!loaded || (Settings::values.use_gles && !GLAD_GL_ES_VERSION_3_2)) {
+                LibRetro::DisplayMessage("Azahar RF requires OpenGL ES 3.2.");
+                LibRetro::Shutdown();
                 return;
             }
         } else {
@@ -482,6 +490,8 @@ static void context_reset() {
 
     if (!emu_instance->game_loaded) {
         emu_instance->game_loaded = do_load_game();
+        if (!emu_instance->game_loaded)
+            LibRetro::Shutdown();
     } else {
         // Game is already loaded, just recreate the renderer for the new GL context
         if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::OpenGL) {
@@ -644,7 +654,10 @@ bool retro_load_game(const struct retro_game_info* info) {
 
 void retro_unload_game() {
     LOG_DEBUG(Frontend, "Unloading game...");
-    Core::System::GetInstance().Shutdown();
+    // SaveDeck destroys the GLES context after unloading the game.
+    emu_instance->game_loaded = false;
+    if (Core::System::GetInstance().IsPoweredOn())
+        Core::System::GetInstance().Shutdown();
 }
 
 unsigned retro_get_region() {

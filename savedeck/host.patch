@@ -1,0 +1,219 @@
+MIT License
+
+Copyright (c) 2026 SaveDeck contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+diff --git a/app/src/main/java/com/savedeck/app/emulator/RetroArchCoreCatalog.java b/app/src/main/java/com/savedeck/app/emulator/RetroArchCoreCatalog.java
+index 44df3589..3cc0cbff 100644
+--- a/app/src/main/java/com/savedeck/app/emulator/RetroArchCoreCatalog.java
++++ b/app/src/main/java/com/savedeck/app/emulator/RetroArchCoreCatalog.java
+@@ -140,4 +140,13 @@ public final class RetroArchCoreCatalog {
+     public static final String DS_HD = "melondsds_hd_libretro_android.so";
+     public static final String AZAHAR_PLUS = "azaharplus_libretro_android.so";
++    public static final String AZAHAR_RF = "azaharrf_libretro_android.so";
++
++    public static boolean isBuiltinAzahar(String filename) {
++        return AZAHAR_PLUS.equals(filename) || AZAHAR_RF.equals(filename);
++    }
++
++    public static boolean isAzaharTag(String tag) {
++        return "azaharplus".equals(tag) || "azaharrf".equals(tag);
++    }
+ 
+     public static final String ARMSX2 = "armsx2_libretro_android.so";
+@@ -209,8 +218,10 @@ public final class RetroArchCoreCatalog {
+         if (isThreeDsContent(rom, platform)) {
+             if (!arm64 || rom.endsWith(".cia")) return java.util.Collections.emptyList();
+-            return java.util.Collections.singletonList(new Option(AZAHAR_PLUS,
++            return java.util.Arrays.asList(new Option(AZAHAR_PLUS,
+                     SaveDeckApplication.textOr(R.string.loc_core_rec_prefix, "推荐 · ")
+                             + SaveDeckApplication.textOr(R.string.loc_core_azahar_plus,
+-                            "Azahar Plus"), true));
++                            "Azahar Plus"), true),
++                    new Option(AZAHAR_RF, SaveDeckApplication.textOr(R.string.loc_core_azahar_rf,
++                            "Azahar RF · Adreno 实验版"), false));
+         }
+         if (rom.endsWith(".dsi")) return java.util.Collections.singletonList(
+@@ -356,4 +367,5 @@ public final class RetroArchCoreCatalog {
+             case "melondsds_hd": return "melonDS HD";
+             case "azaharplus": return "Azahar Plus";
++            case "azaharrf": return "Azahar RF";
+             case "armsx2": return "ARMSX2";
+             case ARMSX3: return "ARMSX3";
+diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinCoreManager.java b/app/src/main/java/com/savedeck/app/player/BuiltinCoreManager.java
+index bb04b0d8..7e924cbf 100644
+--- a/app/src/main/java/com/savedeck/app/player/BuiltinCoreManager.java
++++ b/app/src/main/java/com/savedeck/app/player/BuiltinCoreManager.java
+@@ -184,5 +184,5 @@ public final class BuiltinCoreManager {
+         if (RetroArchCoreCatalog.ARMSX3.equals(safe)) return Armsx3Core.ensureInstalled(context, listener);
+         if (RetroArchCoreCatalog.ARMSX2.equals(safe)) checkArmsx2Device(context);
+-        if (RetroArchCoreCatalog.AZAHAR_PLUS.equals(safe) && !"arm64-v8a".equals(preferredAbi())) {
++        if (RetroArchCoreCatalog.isBuiltinAzahar(safe) && !"arm64-v8a".equals(preferredAbi())) {
+             throw new IOException(context.getString(R.string.loc_core_azahar_requirements));
+         }
+@@ -287,5 +287,5 @@ public final class BuiltinCoreManager {
+             // This custom core is not available on the Libretro buildbot.
+             if (RetroArchCoreCatalog.DS_HD.equals(safe)
+-                    || RetroArchCoreCatalog.AZAHAR_PLUS.equals(safe)) throw mirrorFailure;
++                    || RetroArchCoreCatalog.isBuiltinAzahar(safe)) throw mirrorFailure;
+             checkDownloadInterrupted();
+             if (listener != null) listener.onProgress(SaveDeckApplication.textOr(R.string.loc_core_connecting_fallback, "正在连接备用下载源…"), -1);
+diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerActivity.java b/app/src/main/java/com/savedeck/app/player/BuiltinPlayerActivity.java
+index 2723e3d2..04af4e45 100644
+--- a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerActivity.java
++++ b/app/src/main/java/com/savedeck/app/player/BuiltinPlayerActivity.java
+@@ -770,5 +770,5 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+             SavePlayerNative.nativeSetPointer(Math.round(event.getX()), Math.round(event.getY()), down);
+             // Keep the gesture until UP/CANCEL so a 3DS stylus contact can be released.
+-            return RetroArchCoreCatalog.AZAHAR_PLUS.equals(coreFilename);
++            return RetroArchCoreCatalog.isBuiltinAzahar(coreFilename);
+         });
+         rootLayout.addView(surfaceView, new FrameLayout.LayoutParams(
+@@ -902,5 +902,5 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+                 }
+             });
+-            if (RetroArchCoreCatalog.AZAHAR_PLUS.equals(coreFilename)
++            if (RetroArchCoreCatalog.isBuiltinAzahar(coreFilename)
+                     && romFilename.toLowerCase(java.util.Locale.ROOT).endsWith(".cia")) {
+                 failAndFinish(sessionId, text(R.string.loc_core_azahar_requirements));
+@@ -2329,5 +2329,5 @@ public final class BuiltinPlayerActivity extends Activity implements SurfaceHold
+         int touchNormal = touchButtonMask;
+         // The touch overlay only has a D-pad. Also drive the 3DS Circle Pad for analog-only titles.
+-        if (RetroArchCoreCatalog.AZAHAR_PLUS.equals(coreFilename)) {
++        if (RetroArchCoreCatalog.isBuiltinAzahar(coreFilename)) {
+             sticks = sticks.withVirtualCirclePad(touchNormal);
+         }
+diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerPrefs.java b/app/src/main/java/com/savedeck/app/player/BuiltinPlayerPrefs.java
+index 86d0a5b5..8caee473 100644
+--- a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerPrefs.java
++++ b/app/src/main/java/com/savedeck/app/player/BuiltinPlayerPrefs.java
+@@ -447,5 +447,5 @@ public final class BuiltinPlayerPrefs {
+             c = c.substring(0, c.length() - 3);
+         }
+-        return c.equals("armsx2") || c.equals("azaharplus")
++        return c.equals("armsx2") || c.equals("azaharplus") || c.equals("azaharrf")
+                 || c.equals("ppsspp")
+                 || c.equals("flycast")
+diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinRenderResolution.java b/app/src/main/java/com/savedeck/app/player/BuiltinRenderResolution.java
+index 67c3bf5f..e618bc3a 100644
+--- a/app/src/main/java/com/savedeck/app/player/BuiltinRenderResolution.java
++++ b/app/src/main/java/com/savedeck/app/player/BuiltinRenderResolution.java
+@@ -49,4 +49,6 @@ final class BuiltinRenderResolution {
+                 Format format = switch (key) {
+                     case "armsx2_upscale" -> coreTag.equals("armsx2") ? Format.ARMSX2 : null;
++                    case "citra_resolution_factor" ->
++                            com.savedeck.app.emulator.RetroArchCoreCatalog.isAzaharTag(coreTag) ? Format.FACTOR : null;
+                     case "pcsx_rearmed_neon_enhancement_enable" -> Format.ENHANCED;
+                     case "melonds_opengl_resolution" ->
+@@ -90,5 +92,7 @@ final class BuiltinRenderResolution {
+             }
+             if (label == null) {
+-                if (format == Format.FACTOR && value.equals("0")) {
++                if (key.equals("citra_resolution_factor") && value.matches("[1-3][.](25|5|75)")) {
++                    label = value + "×";
++                } else if (format == Format.FACTOR && value.equals("0")) {
+                     label = ""; // The menu labels the core's automatic mode in the app language.
+                 } else if (value.equals(saved) || value.equals(current) || value.equals(defaultValue)) {
+diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinSaveStore.java b/app/src/main/java/com/savedeck/app/player/BuiltinSaveStore.java
+index 5989345a..ec1e8976 100644
+--- a/app/src/main/java/com/savedeck/app/player/BuiltinSaveStore.java
++++ b/app/src/main/java/com/savedeck/app/player/BuiltinSaveStore.java
+@@ -103,8 +103,10 @@ public final class BuiltinSaveStore {
+         melon = MelonDsSaves.supports(coreTag) ? new MelonDsSaves(saveDir, romStem) : null;
+         originalMelon = "melonds".equals(coreTag);
+-        // Share battery saves, but keep incompatible HD auto/manual states separate.
+-        stateDir = "melondsds_hd".equals(coreTag)
+-                ? com.savedeck.app.storage.BuiltinSaveFiles.nativeDirectory(saveDir, romStem, coreTag)
+-                : saveDir;
++        // Keep incompatible quick saves separate even for cores sharing in-game saves.
++        stateDir = switch (coreTag == null ? "" : coreTag) {
++            case "melondsds_hd" -> com.savedeck.app.storage.BuiltinSaveFiles.nativeDirectory(saveDir, romStem, coreTag);
++            case "azaharrf" -> com.savedeck.app.storage.BuiltinSaveFiles.nativeDirectory(saveDir, romStem, "azaharrf_states");
++            default -> saveDir;
++        };
+     }
+ 
+diff --git a/app/src/main/java/com/savedeck/app/player/NdsScreenOptions.java b/app/src/main/java/com/savedeck/app/player/NdsScreenOptions.java
+index 19c9f597..02f53de4 100644
+--- a/app/src/main/java/com/savedeck/app/player/NdsScreenOptions.java
++++ b/app/src/main/java/com/savedeck/app/player/NdsScreenOptions.java
+@@ -10,5 +10,5 @@ final class NdsScreenOptions {
+         return coreTag.equals("melondsds_hd") || coreTag.equals("melondsds")
+                 || coreTag.equals("melonds") || coreTag.equals("desmume")
+-                || coreTag.equals("azaharplus");
++                || coreTag.equals("azaharplus") || coreTag.equals("azaharrf");
+     }
+ 
+@@ -21,5 +21,5 @@ final class NdsScreenOptions {
+             case "melonds" -> key.equals("melonds_screen_layout") || key.equals("melonds_screen_gap");
+             case "desmume" -> key.equals("desmume_screens_layout") || key.equals("desmume_screens_gap");
+-            case "azaharplus" -> key.equals("citra_layout_option")
++            case "azaharplus", "azaharrf" -> key.equals("citra_layout_option")
+                     || key.equals("citra_swap_screen")
+                     || key.equals("citra_swap_screen_mode")
+@@ -37,5 +37,5 @@ final class NdsScreenOptions {
+             case "desmume" -> "desmume_screens_layout=top/bottom\ndesmume_screens_gap=0\n"
+                     + "desmume_pointer_type=touch\ndesmume_pointer_mouse=enabled\n";
+-            case "azaharplus" -> "citra_layout_option=default\ncitra_swap_screen=Top\n"
++            case "azaharplus", "azaharrf" -> "citra_layout_option=default\ncitra_swap_screen=Top\n"
+                     + "citra_enable_touch_touchscreen=enabled\n";
+             default -> "";
+diff --git a/app/src/main/java/com/savedeck/app/storage/BuiltinSaveFiles.java b/app/src/main/java/com/savedeck/app/storage/BuiltinSaveFiles.java
+index d0d49f90..0d03a239 100644
+--- a/app/src/main/java/com/savedeck/app/storage/BuiltinSaveFiles.java
++++ b/app/src/main/java/com/savedeck/app/storage/BuiltinSaveFiles.java
+@@ -6,4 +6,5 @@ import android.content.Context;
+ 
+ import com.savedeck.app.emulator.EmulatorRegistry;
++import com.savedeck.app.emulator.RetroArchCoreCatalog;
+ import com.savedeck.app.model.LinkedSave;
+ import com.savedeck.app.model.ManualGame;
+@@ -53,4 +54,7 @@ public final class BuiltinSaveFiles {
+ 
+     public static File nativeDirectory(File platformDir, String romStem, String coreTag) {
++        // Both Libretro frontends use the same per-game virtual SD. Keep the existing on-disk
++        // and archive names so switching cores needs no copy or migration.
++        if (RetroArchCoreCatalog.isAzaharTag(coreTag)) coreTag = "azaharplus";
+         return new File(nativeRoot(platformDir, BuiltinSaveStore.sanitizeStem(romStem)), coreFolder(coreTag));
+     }
+@@ -284,5 +288,5 @@ public final class BuiltinSaveFiles {
+             AutoSaveLinker.resolvePspGameId(context.getContentResolver(), game);
+         }
+-        String localThreeDsId = core.equals("azaharplus")
++        String localThreeDsId = RetroArchCoreCatalog.isAzaharTag(core)
+                 ? ThreeDsSaves.readTitleId(context.getContentResolver(), game) : "";
+         return prepareDownload(directory, game, entries, archiveRomStem, localThreeDsId);
+@@ -303,5 +307,5 @@ public final class BuiltinSaveFiles {
+         String core = coreTag(game);
+         boolean psp = core.equals("ppsspp");
+-        boolean azahar = core.equals("azaharplus");
++        boolean azahar = RetroArchCoreCatalog.isAzaharTag(core);
+         boolean melon = MelonDsSaves.supports(core);
+         // A legacy archive can contain both working copies. Prefer the canonical
+diff --git a/app/src/main/res/values-zh/localized_strings.xml b/app/src/main/res/values-zh/localized_strings.xml
+index 4890f53f..9c98fe0d 100644
+--- a/app/src/main/res/values-zh/localized_strings.xml
++++ b/app/src/main/res/values-zh/localized_strings.xml
+@@ -226,3 +226,5 @@
+     <string name="loc_core_azahar_plus">Azahar Plus</string>
+-    <string name="loc_core_azahar_requirements">Azahar Plus 需要 ARM64 和 OpenGL ES 3.2。请选择 .3ds、.cci 等游戏文件，无法直接运行 CIA 安装包。</string>
++    <string name="loc_core_azahar_rf">Azahar RF · Adreno 实验版</string>
++    <string name="loc_core_azahar_rf_notice">Azahar RF 是 rfandango 基于 Azahar 和 Citra 开发的实验分支，面向高通 Adreno GPU。版权归各项目贡献者所有。SaveDeck 接入 Android ARM64 Libretro 和 OpenGL ES 3.2，使用 Dynarmic，不附带独立应用的 Turnip 驱动和 32 位 NCE 辅助程序。分发包附带源码、补丁和构建脚本。软件不提供任何担保。</string>
++    <string name="loc_core_azahar_requirements">内置 3DS 核心需要 ARM64 和 OpenGL ES 3.2。请选择 .3ds、.cci 等游戏文件，无法直接运行 CIA 安装包。</string>
+     <string name="loc_core_rec_prefix">"推荐 · "</string>
+diff --git a/app/src/main/res/values/localized_strings.xml b/app/src/main/res/values/localized_strings.xml
+index 0dd7b01a..74fdfee4 100644
+--- a/app/src/main/res/values/localized_strings.xml
++++ b/app/src/main/res/values/localized_strings.xml
+@@ -226,3 +226,5 @@
+     <string name="loc_core_azahar_plus">Azahar Plus</string>
+-    <string name="loc_core_azahar_requirements">Azahar Plus requires ARM64 and OpenGL ES 3.2. Open a supported game file such as .3ds or .cci. CIA installers cannot be launched directly.</string>
++    <string name="loc_core_azahar_rf">Azahar RF · Adreno (experimental)</string>
++    <string name="loc_core_azahar_rf_notice">Azahar RF is an experimental fork by rfandango based on Azahar and Citra for Qualcomm Adreno GPUs. Copyright belongs to the respective contributors. SaveDeck uses Android ARM64 Libretro, OpenGL ES 3.2 and Dynarmic. The standalone Turnip driver and 32-bit NCE runner are excluded. Source, patches and build scripts accompany the core. Distributed without warranty.</string>
++    <string name="loc_core_azahar_requirements">Built-in 3DS cores require ARM64 and OpenGL ES 3.2. Open a supported game file such as .3ds or .cci. CIA installers cannot be launched directly.</string>
+     <string name="loc_core_rec_prefix">"Recommended · "</string>

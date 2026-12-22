@@ -976,6 +976,11 @@ std::unordered_map<UserPath, std::string> g_default_paths;
 } // namespace
 
 void SetUserPath(const std::string& path) {
+    // A second game can reuse the same loaded library. Rebuild every derived path.
+    if (!path.empty()) {
+        g_paths.clear();
+        g_default_paths.clear();
+    }
     std::string& user_path = g_paths[UserPath::UserDir];
 
     if (!path.empty() && CreateFullPath(path)) {

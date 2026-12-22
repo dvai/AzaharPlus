@@ -145,12 +145,12 @@ MICROPROFILE_DEFINE(GPU_CmdlistProcessing, "GPU", "Cmdlist Processing", MP_RGB(1
 /// Whether the commands a game sends are decoded on a thread of their own while the game goes
 /// on. The way it is done where it has run, Android on arm64; elsewhere not until it has been
 /// tried there. (OpenGL, whose calls work only on the thread that has its context, could not
-/// take it: this build for Android has no OpenGL renderer.)
-#if defined(__ANDROID__) && defined(__aarch64__) && defined(ENABLE_OPENGL)
+/// take it. The Libretro GLES frontend decodes on the context owner thread.)
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(ENABLE_OPENGL) && !defined(HAVE_LIBRETRO)
 #error "The Android build of this fork is made without the OpenGL renderer (-DENABLE_OPENGL=OFF)"
 #endif
 static bool WantsDecoderThread() {
-#if defined(__ANDROID__) && defined(__aarch64__)
+#if defined(__ANDROID__) && defined(__aarch64__) && !defined(ENABLE_OPENGL)
     return true;
 #else
     return false;

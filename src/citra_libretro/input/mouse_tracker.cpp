@@ -82,7 +82,7 @@ MouseTracker::MouseTracker() {
         break;
     }
 
-    last_moved = std::chrono::steady_clock::time_point::min();
+    last_moved = std::chrono::steady_clock::now() - std::chrono::seconds(4);
 }
 
 MouseTracker::~MouseTracker() = default;
@@ -110,28 +110,23 @@ void MouseTracker::Update(int bufferWidth, int bufferHeight,
         state |= LibRetro::CheckInput(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_PRESSED);
     }
 
-    if (state == true) {
-        auto pointerX = LibRetro::CheckInput(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_X);
-        auto pointerY = LibRetro::CheckInput(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_Y);
-        auto newX = static_cast<int>((pointerX + 0x7fff) / (float)(0x7fff * 2) * bufferWidth);
-        auto newY = static_cast<int>((pointerY + 0x7fff) / (float)(0x7fff * 2) * bufferHeight);
-
-        if ((pointerX != 0 || pointerY != 0) && (newX != lastMouseX || newY != lastMouseY)) {
-            if (layout.IsWithinTouchscreen(newX, newY) || isPressed) {
-                lastMouseX = newX;
-                lastMouseY = newY;
-
-                x = std::clamp(newX, static_cast<int>(layout.bottom_screen.left),
-                               static_cast<int>(layout.bottom_screen.right)) -
-                    layout.bottom_screen.left;
-                y = std::clamp(newY, static_cast<int>(layout.bottom_screen.top),
-                               static_cast<int>(layout.bottom_screen.bottom)) -
-                    layout.bottom_screen.top;
-            } else {
-                // If touch was already pressed before going off the edge of the screen, keep it
-                // pressed. Otherwise, ignore the touch entirely.
-                state = false;
-            }
+    // The center (0, 0) is a valid pointer position. Check every contact,
+    // including repeated taps at the same position after a layout change.
+    const auto& panel = layout.bottom_screen;
+    const int max_x = std::max(0, static_cast<int>(panel.GetWidth()) - 1);
+    const int max_y = std::max(0, static_cast<int>(panel.GetHeight()) - 1);
+    if (state) {
+        const auto pixel = [](unsigned id, int extent) {
+            const int pos = LibRetro::CheckInput(0, RETRO_DEVICE_POINTER, 0, id);
+            return std::clamp((pos + 32767) * extent / 65534, 0, extent - 1);
+        };
+        const int px = pixel(RETRO_DEVICE_ID_POINTER_X, bufferWidth);
+        const int py = pixel(RETRO_DEVICE_ID_POINTER_Y, bufferHeight);
+        if (layout.bottom_screen_enabled && (layout.IsWithinTouchscreen(px, py) || isPressed)) {
+            x = std::clamp(px - static_cast<int>(panel.left), 0, max_x);
+            y = std::clamp(py - static_cast<int>(panel.top), 0, max_y);
+        } else {
+            state = false;
         }
     }
 
@@ -172,7 +167,7 @@ void MouseTracker::Update(int bufferWidth, int bufferHeight,
                     static_cast<int>(controllerY * heightSpeed));
     }
 
-    Restrict(0, 0, layout.bottom_screen.GetWidth(), layout.bottom_screen.GetHeight());
+    Restrict(0, 0, max_x, max_y);
 
     // Store as bottom-screen-local pixel coordinates
     projectedX = static_cast<float>(x);

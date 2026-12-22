@@ -59,19 +59,14 @@ public:
     Frontend::EmuWindow::CursorInfo GetCursorInfo();
 
 private:
-    int x;
-    int y;
-
-    float lastMouseX;
-    float lastMouseY;
-
-    float projectedX;
-    float projectedY;
+    int x = 0;
+    int y = 0;
+    float projectedX = 0;
+    float projectedY = 0;
 
     std::chrono::steady_clock::time_point last_moved;
-    bool isPressed;
-
-    Layout::FramebufferLayout framebuffer_layout;
+    bool isPressed = false;
+    Layout::FramebufferLayout framebuffer_layout{};
     std::unique_ptr<CursorRenderer> cursor_renderer;
 };
 

@@ -9,7 +9,7 @@
 #include "common/settings.h"
 #include "common/trace_markers.h"
 
-#if defined(__ANDROID__) && defined(__aarch64__)
+#if defined(CITRA_NCE) && defined(__ANDROID__) && defined(__aarch64__)
 #include <cstdio>
 #include <cstdlib>
 #include <string>

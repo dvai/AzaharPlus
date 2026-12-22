@@ -79,8 +79,6 @@ static constexpr const char* factor_3d = citra_setting(BaseKeys::factor_3d);
 
 namespace storage {
 static constexpr const char* use_virtual_sd = citra_setting(BaseKeys::use_virtual_sd);
-static constexpr const char* use_libretro_save_path =
-    citra_setting(BaseKeys::use_libretro_save_path);
 } // namespace storage
 
 namespace input {
@@ -303,14 +301,13 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
         nullptr,
         config::category::graphics,
         {
-            { "Auto", "Auto" },
+            { "auto", "Auto" },
 #ifdef ENABLE_VULKAN
             { "Vulkan", "Vulkan" },
 #endif
 #ifdef ENABLE_OPENGL
             { "OpenGL", "OpenGL" },
 #endif
-            { "Software", "Software" },
             { nullptr, nullptr }
         },
         "auto"
@@ -398,62 +395,6 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
             { "3.5", "3.5x (1400x840)" },
             { "3.75", "3.75x (1500x900)" },
             { "4", "4x (1600x960)" },
-            { "4.25", "4.25x (1700x1020)" },
-            { "4.5", "4.5x (1800x1080)" },
-            { "4.75", "4.75x (1900x1140)" },
-            { "5", "5x (2000x1200)" },
-            { "5.25", "5.25x (2100x1260)" },
-            { "5.5", "5.5x (2200x1320)" },
-            { "5.75", "5.75x (2300x1380)" },
-            { "6", "6x (2400x1440)" },
-            { "6.25", "6.25x (2500x1500)" },
-            { "6.5", "6.5x (2600x1560)" },
-            { "6.75", "6.75x (2700x1620)" },
-            { "7", "7x (2800x1680)" },
-            { "7.25", "7.25x (2900x1740)" },
-            { "7.5", "7.5x (3000x1800)" },
-            { "7.75", "7.75x (3100x1860)" },
-            { "8", "8x (3200x1920)" },
-            { "8.25", "8.25x (3300x1980)" },
-            { "8.5", "8.5x (3400x2040)" },
-            { "8.75", "8.75x (3500x2100)" },
-            { "9", "9x (3600x2160)" },
-            { "9.25", "9.25x (3700x2220)" },
-            { "9.5", "9.5x (3800x2280)" },
-            { "9.75", "9.75x (3900x2340)" },
-            { "10", "10x (4000x2400)" },
-            { "10.25", "10.25x (4100x2460)" },
-            { "10.5", "10.5x (4200x2520)" },
-            { "10.75", "10.75x (4300x2580)" },
-            { "11", "11x (4400x2640)" },
-            { "11.25", "11.25x (4500x2700)" },
-            { "11.5", "11.5x (4600x2760)" },
-            { "11.75", "11.75x (4700x2820)" },
-            { "12", "12x (4800x2880)" },
-            { "12.25", "12.25x (4900x2940)" },
-            { "12.5", "12.5x (5000x3000)" },
-            { "12.75", "12.75x (5100x3060)" },
-            { "13", "13x (5200x3120)" },
-            { "13.25", "13.25x (5300x3180)" },
-            { "13.5", "13.5x (5400x3240)" },
-            { "13.75", "13.75x (5500x3300)" },
-            { "14", "14x (5600x3360)" },
-            { "14.25", "14.25x (5700x3420)" },
-            { "14.5", "14.5x (5800x3480)" },
-            { "14.75", "14.75x (5900x3540)" },
-            { "15", "15x (6000x3600)" },
-            { "15.25", "15.25x (6100x3660)" },
-            { "15.5", "15.5x (6200x3720)" },
-            { "15.75", "15.75x (6300x3780)" },
-            { "16", "16x (6400x3840)" },
-            { "16.25", "16.25x (6500x3900)" },
-            { "16.5", "16.5x (6600x3960)" },
-            { "16.75", "16.75x (6700x4020)" },
-            { "17", "17x (6800x4080)" },
-            { "17.25", "17.25x (6900x4140)" },
-            { "17.5", "17.5x (7000x4200)" },
-            { "17.75", "17.75x (7100x4260)" },
-            { "18", "18x (7200x4320)" },
             { nullptr, nullptr }
         },
         "1"
@@ -658,20 +599,6 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
             { nullptr, nullptr }
         },
         config::enabled
-    },
-    {
-        config::storage::use_libretro_save_path,
-        "Save Data Location",
-        "Save Location",
-        "Choose where save data and system files are stored.",
-        nullptr,
-        config::category::storage,
-        {
-            { "LibRetro Default", "LibRetro Default" },
-            { "Azahar Default", "Azahar Default" },
-            { nullptr, nullptr }
-        },
-        "LibRetro Default"
     },
 
     // Input Category
@@ -1018,8 +945,6 @@ static Settings::TextureSampling GetTextureSampling(const std::string& name) {
 }
 
 static Settings::GraphicsAPI GetGraphicsAPI(const std::string& name) {
-    if (name == "Software")
-        return Settings::GraphicsAPI::Software;
 #ifdef ENABLE_VULKAN
     if (name == "Vulkan")
         return Settings::GraphicsAPI::Vulkan;
@@ -1056,7 +981,17 @@ static void ParseGraphicsOptions(void) {
         config::enabled;
 
     auto resolution = LibRetro::FetchVariable(config::graphics::resolution_factor, "1");
-    Settings::values.resolution_factor = std::stof(resolution);
+    // Only accept the advertised quarter steps. Avoid locale-dependent parsing.
+    float scale = 1.f;
+    if (!resolution.empty() && resolution.front() >= '1' && resolution.front() <= '4') {
+        const auto fraction = resolution.substr(1);
+        if (fraction.empty() || fraction == ".25" || fraction == ".5" || fraction == ".75") {
+            scale = static_cast<float>(resolution.front() - '0');
+            if (scale < 4.f)
+                scale += fraction == ".25" ? 0.25f : fraction == ".5" ? 0.5f : fraction == ".75" ? 0.75f : 0.f;
+        }
+    }
+    Settings::values.resolution_factor = scale;
 
     Settings::values.texture_filter =
         GetTextureFilter(LibRetro::FetchVariable(config::graphics::texture_filter, "none"));
@@ -1130,34 +1065,7 @@ static void ParseStorageOptions(void) {
     Settings::values.use_virtual_sd = LibRetro::FetchVariable(config::storage::use_virtual_sd,
                                                               config::enabled) == config::enabled;
 
-    // Configure the file storage location
-    auto use_libretro_saves = LibRetro::FetchVariable(config::storage::use_libretro_save_path,
-                                                      "LibRetro Default") == "LibRetro Default";
 
-    if (use_libretro_saves) {
-        auto target_dir = LibRetro::GetSaveDir();
-        if (target_dir.empty()) {
-            LOG_INFO(Frontend, "No save dir provided; trying system dir...");
-            target_dir = LibRetro::GetSystemDir();
-        }
-
-        if (!target_dir.empty()) {
-            if (!target_dir.ends_with("/"))
-                target_dir += "/";
-
-            target_dir += "Azahar/";
-
-            // Ensure that this new dir exists
-            if (!FileUtil::CreateDir(target_dir)) {
-                LOG_ERROR(Frontend, "Failed to create \"{}\". Using Azahar's default paths.",
-                          target_dir);
-            } else {
-                FileUtil::SetUserPath(target_dir);
-                const auto& target_dir_result = FileUtil::GetUserPath(FileUtil::UserPath::UserDir);
-                LOG_INFO(Frontend, "User dir set to \"{}\".", target_dir_result);
-            }
-        }
-    }
 }
 
 static LibRetro::CStickFunction GetAnalogFunction(const std::string& name) {

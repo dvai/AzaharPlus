@@ -11,6 +11,7 @@
 
 namespace VideoCore {
 struct Material;
+struct TextureRelayout;
 class RendererBase;
 } // namespace VideoCore
 
@@ -59,6 +60,17 @@ public:
 
     /// Maps an internal staging buffer of the provided size of pixel uploads/downloads
     VideoCore::StagingData FindStaging(u32 size, bool upload);
+
+    // GL staging lives in host memory and commands are issued in context order.
+    void InvalidateStaging(const VideoCore::StagingData&) {}
+    void NoteSurfaceRemoved(Surface&) {}
+    bool StillNeeded(Surface&) const noexcept { return false; }
+
+    // Use the shared cache's fallback paths for Vulkan-only optimizations.
+    bool MayTakeOverNow(const Surface&) const noexcept { return false; }
+    bool SupportsHalfScaleTargets() const noexcept { return false; }
+    bool CanRelayoutTextures(const Surface&, const Surface&) const noexcept { return false; }
+    bool RelayoutTextures(Surface&, Surface&, const VideoCore::TextureRelayout&) { return false; }
 
     /// Returns the OpenGL format tuple associated with the provided pixel format
     const FormatTuple& GetFormatTuple(VideoCore::PixelFormat pixel_format) const;
@@ -140,13 +152,13 @@ public:
 
     /// Downloads pixel data to staging from a rectangle region of the surface texture
     void Download(const VideoCore::BufferTextureCopy& download,
-                  const VideoCore::StagingData& staging);
+                  const VideoCore::StagingData& staging, bool wait = true);
 
     /// Attaches a handle of surface to the specified framebuffer target
     void Attach(GLenum target, u32 level, u32 layer, u32 handle = 1);
 
     /// Scales up the surface to match the new resolution scale and sample-count.
-    void ScaleUp(u32 new_scale, u8 new_sample_count);
+    void ScaleUp(Common::ResolutionScale new_scale, u8 new_sample_count);
 
     /// Returns the bpp of the internal surface format
     u32 GetInternalBytesPerPixel() const;
@@ -179,8 +191,12 @@ public:
     Framebuffer(Framebuffer&& o) noexcept = default;
     Framebuffer& operator=(Framebuffer&& o) noexcept = default;
 
-    [[nodiscard]] u32 Scale() const noexcept {
+    [[nodiscard]] Common::ResolutionScale Scale() const noexcept {
         return res_scale;
+    }
+
+    [[nodiscard]] VideoCore::SurfaceScale Scaling() const noexcept {
+        return {res_scale};
     }
 
     [[nodiscard]] u32 Samples() const noexcept {
@@ -200,7 +216,7 @@ public:
     }
 
 private:
-    u32 res_scale{1};
+    Common::ResolutionScale res_scale{};
     u32 sample_count{1};
     std::array<GLuint, 4> attachments{};
     OGLFramebuffer framebuffer;
