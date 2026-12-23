@@ -286,6 +286,10 @@ void Swapchain::FindPresentFormat() {
     // Try to find a suitable format.
     for (const vk::SurfaceFormatKHR& sformat : formats) {
         vk::Format format = sformat.format;
+#if defined(ANDROID) && defined(HAVE_LIBRETRO)
+        // SaveDeck's Android image reader consumes RGBA_8888.
+        if (format != vk::Format::eR8G8B8A8Unorm) continue;
+#endif
         if (format != vk::Format::eR8G8B8A8Unorm && format != vk::Format::eB8G8R8A8Unorm) {
             continue;
         }

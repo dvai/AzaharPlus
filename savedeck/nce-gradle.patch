@@ -1,0 +1,63 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 8d219f99..e583d403 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -20,2 +20,7 @@ android {
+ 
++    // NCE runs an ARM32 executable from Android's installed native library directory.
++    packaging.jniLibs.useLegacyPackaging = true
++    packaging.jniLibs.keepDebugSymbols += "**/libnce_runner.so"
++    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/rfNce"))
++
+     // Optional offline build for devices without access to the core download service.
+@@ -71,2 +76,50 @@ android {
+ 
++// Adapted from Azahar RF c6b535df8, GPL-3.0-or-later. Build the freestanding ARM32 helper separately from
++// SaveDeck's ABI-specific JNI libraries. It is never executed from the core cache.
++val rfNceSource = rootProject.file("tools/azahar-rf/nce")
++val rfNceOutput = layout.buildDirectory.file("generated/rfNce/arm64-v8a/libnce_runner.so")
++val rfNdk = android.sdkComponents.ndkDirectory
++val buildRfNceRunner = tasks.register("buildRfNceRunner") {
++    inputs.dir(rfNceSource)
++    inputs.property("ndkVersion", android.ndkVersion.orEmpty())
++    outputs.file(rfNceOutput)
++    doLast {
++        val sources = rfNceSource
++        val output = rfNceOutput.get().asFile
++        val os = System.getProperty("os.name").lowercase()
++        val host = when {
++            os.contains("windows") -> "windows-x86_64"
++            os.contains("mac") -> "darwin-x86_64"
++            else -> "linux-x86_64"
++        }
++        val bin = rfNdk.get().asFile.resolve("toolchains/llvm/prebuilt/$host/bin")
++        val clang = bin.resolve(if (os.contains("windows")) "clang.exe" else "clang").path
++        fun run(vararg args: String): String {
++            val process = ProcessBuilder(*args).redirectErrorStream(true).start()
++            val text = process.inputStream.bufferedReader().readText()
++            if (process.waitFor() != 0) {
++                throw GradleException("NCE runner: ${args.joinToString(" ")}\n$text")
++            }
++            return text.trim()
++        }
++        val target = "--target=armv8a-linux-androideabi29"
++        val builtins = run(clang, target, "-rtlib=compiler-rt", "-print-libgcc-file-name")
++        output.parentFile.mkdirs()
++        run(
++            clang, target, "-marm", "-mfloat-abi=soft", "-O2", "-ffreestanding", "-fno-builtin",
++            "-fno-stack-protector", "-fno-pic", "-fomit-frame-pointer",
++            "-I", sources.path, "-nostdlib", "-static",
++            "-Wl,--image-base=0x70000000", "-Wl,-z,max-page-size=16384", "-Wl,--build-id=none",
++            "-Wl,-e,_start", "-o", output.path,
++            sources.resolve("runner/runner.c").path, sources.resolve("runner/runner_asm.S").path,
++            builtins
++        )
++        logger.lifecycle("NCE runner: ${output.length()} bytes")
++    }
++}
++
++tasks.named("preBuild") {
++    dependsOn(buildRfNceRunner)
++}
++
+ dependencies {

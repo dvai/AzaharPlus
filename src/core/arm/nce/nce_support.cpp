@@ -14,6 +14,8 @@
 #include <cstdlib>
 #include <string>
 #include <dlfcn.h>
+#include <link.h>
+#include <android/api-level.h>
 #include <sys/system_properties.h>
 #include <unistd.h>
 #define CITRA_NCE_HOST 1
@@ -93,6 +95,20 @@ unsigned Aarch32CoreMask() {
 }
 
 std::string RunnerPath() {
+#ifdef HAVE_LIBRETRO
+    // SaveDeck downloads the RF core, while Android installs the helper next
+    // to the app's own JNI library. Never execute a file from the download.
+    if (android_get_device_api_level() < 28) return {};
+    std::string installed;
+    dl_iterate_phdr([](dl_phdr_info* module, size_t, void* result) {
+        std::string path = module->dlpi_name ? module->dlpi_name : "";
+        if (!path.ends_with("/libsaveplayer.so") || path.find('!') != std::string::npos)
+            return 0;
+        *static_cast<std::string*>(result) = path.substr(0, path.rfind('/') + 1) + "libnce_runner.so";
+        return 1;
+    }, &installed);
+    return installed;
+#else
     Dl_info info{};
     if (dladdr(reinterpret_cast<const void*>(&RunnerPath), &info) == 0 ||
         info.dli_fname == nullptr) {
@@ -105,6 +121,7 @@ std::string RunnerPath() {
         return {};
     }
     return path.substr(0, slash) + "/libnce_runner.so";
+#endif
 }
 
 bool NativeExecutionWanted() {

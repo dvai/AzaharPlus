@@ -6,6 +6,9 @@
 #include <glad/glad.h>
 #endif
 #include <libretro.h>
+#if defined(ANDROID) && defined(ENABLE_VULKAN)
+#include "citra_libretro/emu_window/android_vulkan_output.h"
+#endif
 
 #include "audio_core/audio_types.h"
 #include "citra_libretro/citra_libretro.h"
@@ -65,6 +68,21 @@ EmuWindow_LibRetro::EmuWindow_LibRetro() {
 
 EmuWindow_LibRetro::~EmuWindow_LibRetro() {}
 
+#if defined(ANDROID) && defined(ENABLE_VULKAN)
+bool EmuWindow_LibRetro::StartVulkan() {
+    auto candidate = std::make_unique<AndroidVulkanOutput>();
+    if (!candidate->Initialize(width, height)) return false;
+    output = std::move(candidate);
+    window_info.type = Frontend::WindowSystemType::Android;
+    window_info.render_surface = output->window;
+    return true;
+}
+
+std::shared_ptr<Common::DynamicLibrary> EmuWindow_LibRetro::GetDriverLibrary() {
+    return output ? output->driver : nullptr;
+}
+#endif
+
 void EmuWindow_LibRetro::SwapBuffers() {
     if (suppressPresentation)
         return;
@@ -86,6 +104,12 @@ void EmuWindow_LibRetro::SwapBuffers() {
     }
     case Settings::GraphicsAPI::Vulkan: {
 #ifdef ENABLE_VULKAN
+#ifdef ANDROID
+        if (!output || !output->Present(LibRetro::GetFramebuffer(), width, height)) {
+            LibRetro::UploadVideoFrame(nullptr, width, height, 0);
+            break;
+        }
+#endif
         // Cursor is drawn inside the Vulkan render pass (RendererVulkan::DrawCursor)
         LibRetro::UploadVideoFrame(RETRO_HW_FRAME_BUFFER_VALID, static_cast<unsigned>(width),
                                    static_cast<unsigned>(height), 0);
@@ -201,6 +225,11 @@ void EmuWindow_LibRetro::PollEvents() {
         SwapBuffers();
     }
 
+#if defined(ANDROID) && defined(ENABLE_VULKAN)
+    if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan) {
+        SwapBuffers();
+    }
+#endif
     LibRetro::PollInput();
 
     // TODO: Poll for right click for motion emu

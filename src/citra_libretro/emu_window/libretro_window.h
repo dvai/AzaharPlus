@@ -20,6 +20,8 @@ LayoutGeometry ComputeLayoutGeometry();
 
 void ResetGLState();
 
+class AndroidVulkanOutput;
+
 class EmuWindow_LibRetro : public Frontend::EmuWindow {
 public:
     EmuWindow_LibRetro();
@@ -41,6 +43,11 @@ public:
 
     /// Prepares the window for rendering
     void UpdateLayout();
+
+#if defined(ANDROID) && defined(ENABLE_VULKAN)
+    bool StartVulkan();
+    std::shared_ptr<Common::DynamicLibrary> GetDriverLibrary() override;
+#endif
 
     /// States whether a frame has been submitted. Resets after call.
     bool HasSubmittedFrame();
@@ -64,6 +71,9 @@ private:
     /// Called when a configuration change affects the minimal size of the window
     void OnMinimalClientAreaChangeRequest(std::pair<u32, u32> minimal_size) override;
 
+#if defined(ANDROID) && defined(ENABLE_VULKAN)
+    std::unique_ptr<AndroidVulkanOutput> output;
+#endif
     int width;
     int height;
 

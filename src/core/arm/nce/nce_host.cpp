@@ -18,6 +18,23 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+// Android 8 has the types in spawn.h but exports these functions only from
+// API 28 on. Weak references keep the Dynarmic path loadable on older devices.
+#if defined(__ANDROID__) && __ANDROID_API__ < 28
+extern "C" {
+__attribute__((weak)) int posix_spawn(pid_t*, const char*, const posix_spawn_file_actions_t*,
+                                     const posix_spawnattr_t*, char* const*, char* const*);
+__attribute__((weak)) int posix_spawnattr_init(posix_spawnattr_t*);
+__attribute__((weak)) int posix_spawnattr_destroy(posix_spawnattr_t*);
+__attribute__((weak)) int posix_spawnattr_setflags(posix_spawnattr_t*, short);
+__attribute__((weak)) int posix_spawnattr_setsigmask(posix_spawnattr_t*, const sigset_t*);
+__attribute__((weak)) int posix_spawnattr_setsigdefault(posix_spawnattr_t*, const sigset_t*);
+__attribute__((weak)) int posix_spawn_file_actions_init(posix_spawn_file_actions_t*);
+__attribute__((weak)) int posix_spawn_file_actions_destroy(posix_spawn_file_actions_t*);
+__attribute__((weak)) int posix_spawn_file_actions_adddup2(posix_spawn_file_actions_t*, int, int);
+}
+#endif
+
 extern char** environ;
 
 namespace Core::NCE {
@@ -104,6 +121,15 @@ void StoreSeq(T& target, T value) {
 } // Anonymous namespace
 
 std::unique_ptr<Host> Host::Start(const Options& options, std::string& error) {
+#if defined(__ANDROID__) && __ANDROID_API__ < 28
+    if (!posix_spawn || !posix_spawnattr_init || !posix_spawnattr_destroy ||
+        !posix_spawnattr_setflags || !posix_spawnattr_setsigmask || !posix_spawnattr_setsigdefault ||
+        !posix_spawn_file_actions_init || !posix_spawn_file_actions_destroy ||
+        !posix_spawn_file_actions_adddup2) {
+        error = "NCE requires Android 9";
+        return nullptr;
+    }
+#endif
     if (options.num_cores == 0 || options.num_cores > NCE_MAX_CORES) {
         error = "unsupported number of cores";
         return nullptr;

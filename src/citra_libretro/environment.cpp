@@ -65,7 +65,7 @@ bool GetMicrophoneInterface(struct retro_microphone_interface* mic_interface) {
 Settings::GraphicsAPI GetPreferredRenderer() {
     // On Android, we really want to default to Vulkan if we can, so we'll ignore the frontend's
     // recommendation if possible...
-#if defined(ANDROID) && defined(ENABLE_VULKAN)
+#if defined(ANDROID) && defined(ENABLE_VULKAN) && !defined(USING_GLES)
     return Settings::GraphicsAPI::Vulkan;
 #endif
     // ...Otherwise negotiate with the RetroArch frontend as usual
@@ -267,7 +267,7 @@ uintptr_t GetFramebuffer() {
 void retro_get_system_info(struct retro_system_info* info) {
     memset(info, 0, sizeof(*info));
     info->library_name = "Azahar RF";
-    info->library_version = "c6b535df8 SaveDeck r1";
+    info->library_version = "c6b535df8 SaveDeck r2";
     info->need_fullpath = true;
     info->valid_extensions = "3ds|3dsx|z3dsx|elf|axf|cci|zcci|cxi|zcxi|app|bcci|bcxi";
 }

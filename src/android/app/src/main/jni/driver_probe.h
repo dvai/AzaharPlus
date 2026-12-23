@@ -13,4 +13,4 @@
  * @param vulkan_library What adrenotools_open_libvulkan gave.
  * @param description Out: the device and driver found, or what failed.
  */
-bool ProbeTurnipDriver(void* vulkan_library, std::string& description);
+bool ProbeTurnipDriver(void* vulkan_library, std::string& description, bool require_turnip = true);

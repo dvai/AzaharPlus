@@ -17,7 +17,7 @@
 #include "common/common_types.h"
 #include "common/scope_exit.h"
 
-bool ProbeTurnipDriver(void* vulkan_library, std::string& description) {
+bool ProbeTurnipDriver(void* vulkan_library, std::string& description, bool require_turnip) {
     const auto get_proc =
         reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(vulkan_library, "vkGetInstanceProcAddr"));
     if (!get_proc) {
@@ -82,10 +82,14 @@ bool ProbeTurnipDriver(void* vulkan_library, std::string& description) {
     };
     VkPhysicalDeviceProperties2 properties = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
-        .pNext = &driver,
+        .pNext = require_turnip ? &driver : nullptr,
     };
     get_properties(physical_device, &properties);
-    if (driver.driverID != VK_DRIVER_ID_MESA_TURNIP) {
+    if (properties.properties.apiVersion < VK_API_VERSION_1_1) {
+        description = "Vulkan 1.1 is required";
+        return false;
+    }
+    if (require_turnip && driver.driverID != VK_DRIVER_ID_MESA_TURNIP) {
         description = fmt::format("was not taken: {} answers", properties.properties.deviceName);
         return false;
     }
@@ -128,7 +132,7 @@ bool ProbeTurnipDriver(void* vulkan_library, std::string& description) {
 
 #else
 
-bool ProbeTurnipDriver(void*, std::string& description) {
+bool ProbeTurnipDriver(void*, std::string& description, bool) {
     description = "not for this kind of device";
     return false;
 }

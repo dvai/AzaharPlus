@@ -100,7 +100,7 @@ std::shared_ptr<Common::DynamicLibrary> OpenLibrary(
     [[maybe_unused]] Frontend::GraphicsContext* context) {
 #ifdef ANDROID
     // Android may override the Vulkan driver from the frontend.
-    if (auto library = context->GetDriverLibrary(); library) {
+    if (auto library = context ? context->GetDriverLibrary() : nullptr; library) {
         return library;
     }
 #endif

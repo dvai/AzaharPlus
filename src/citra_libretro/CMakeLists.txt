@@ -9,7 +9,7 @@ add_library(citra_libretro_common OBJECT
         input/input_factory.h
         input/mouse_tracker.cpp
         input/mouse_tracker.h
-        $<$<BOOL:${ENABLE_VULKAN}>: libretro_vk.cpp libretro_vk.h>
+        $<$<AND:$<BOOL:${ENABLE_VULKAN}>,$<NOT:$<BOOL:${ANDROID}>>>:libretro_vk.cpp libretro_vk.h>
         environment.cpp
         environment.h
         core_settings.cpp
@@ -78,6 +78,18 @@ if(ANDROID)
   target_link_libraries(citra_libretro PRIVATE libretro_common)
   # Link Android log library for __android_log_print
   target_link_libraries(citra_libretro PRIVATE log)
+  if(RF_EXPORTS)
+    target_link_options(citra_libretro PRIVATE "-Wl,--version-script=${RF_EXPORTS}")
+  endif()
+  if(ENABLE_VULKAN)
+    target_sources(citra_libretro_common PRIVATE
+        emu_window/android_vulkan_output.cpp
+        ../android/app/src/main/jni/driver_probe.cpp)
+    target_include_directories(citra_libretro_common PRIVATE ../android/app/src/main)
+    target_link_libraries(citra_libretro_common PRIVATE adrenotools fmt::fmt)
+    target_link_libraries(citra_libretro PRIVATE adrenotools mediandk android EGL GLESv3)
+    add_dependencies(citra_libretro main_hook)
+  endif()
   set_target_properties(citra_libretro PROPERTIES OUTPUT_NAME "azaharrf_libretro" SUFFIX "_android.so")
 endif()
 

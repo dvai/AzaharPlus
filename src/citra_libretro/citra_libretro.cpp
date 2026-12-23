@@ -22,7 +22,7 @@
 #ifdef ENABLE_OPENGL
 #include "video_core/renderer_opengl/renderer_opengl.h"
 #endif
-#ifdef ENABLE_VULKAN
+#if defined(ENABLE_VULKAN) && !defined(ANDROID)
 #include "citra_libretro/libretro_vk.h"
 #endif
 #include "video_core/renderer_software/renderer_software.h"
@@ -43,6 +43,7 @@
 #include "common/settings.h"
 #include "common/string_util.h"
 #include "core/core.h"
+#include "core/arm/nce/nce_support.h"
 #include "core/frontend/applets/default_applets.h"
 #include "core/frontend/image_interface.h"
 #include "core/hle/kernel/kernel.h"
@@ -233,7 +234,14 @@ void retro_run() {
 
     // Check to see if we actually have any config updates to process.
     if (LibRetro::HasUpdatedConfig()) {
+        // Device, CPU execution mode and image queue are fixed until content reload.
+        const auto api = Settings::values.graphics_api.GetValue();
+        const auto scale = Settings::values.resolution_factor.GetValue();
+        const bool nce = Settings::values.use_native_execution.GetValue();
         LibRetro::ParseCoreOptions();
+        Settings::values.graphics_api = api;
+        Settings::values.resolution_factor = scale;
+        Settings::values.use_native_execution = nce;
         Core::System::GetInstance().ApplySettings();
         emu_instance->emu_window->UpdateLayout();
     }
@@ -478,7 +486,16 @@ static void context_reset() {
 #endif
 #ifdef ENABLE_VULKAN
     case Settings::GraphicsAPI::Vulkan:
+#ifdef ANDROID
+        if (!emu_instance->game_loaded && !emu_instance->emu_window->StartVulkan()) {
+            LibRetro::DisplayMessage("Vulkan unavailable. Using OpenGL ES.");
+            Settings::values.graphics_api = Settings::GraphicsAPI::OpenGL;
+            context_reset();
+            return;
+        }
+#else
         LibRetro::VulkanResetContext();
+#endif
         break;
 #endif
     default:
@@ -533,6 +550,11 @@ bool retro_load_game(const struct retro_game_info* info) {
 #endif
 
     UpdateSettings();
+#ifdef ANDROID
+    if (Settings::values.use_native_execution.GetValue() && !Core::NCE::NativeExecutionWanted()) {
+        LibRetro::DisplayMessage("NCE unavailable. Check ARM32 support, the installed runner and JIT.");
+    }
+#endif
 
     // If using HW rendering, don't actually load the game here. azahar wants
     // the graphics context ready and available before calling System::Load.
@@ -581,6 +603,10 @@ bool retro_load_game(const struct retro_game_info* info) {
     emu_instance->first_run_loop = true;
 
     switch (Settings::values.graphics_api.GetValue()) {
+#if defined(ANDROID) && defined(ENABLE_VULKAN)
+    // Vulkan renders to Android buffers. The frontend still presents an EGL framebuffer.
+    case Settings::GraphicsAPI::Vulkan:
+#endif
     case Settings::GraphicsAPI::OpenGL: {
 #ifdef ENABLE_OPENGL
         LOG_INFO(Frontend, "Using OpenGL hw renderer");
@@ -606,6 +632,7 @@ bool retro_load_game(const struct retro_game_info* info) {
 #endif
         break;
     }
+#if !defined(ANDROID) || !defined(ENABLE_VULKAN)
     case Settings::GraphicsAPI::Vulkan: {
         // These braces are required (not only for consistency): vk_negotiation
         // below is declared with an initializer, so without an explicit scope
@@ -636,6 +663,7 @@ bool retro_load_game(const struct retro_game_info* info) {
 #endif
         break;
     }
+#endif
     case Settings::GraphicsAPI::Software: {
         emu_instance->emu_window->CreateContext();
         emu_instance->game_loaded = do_load_game();

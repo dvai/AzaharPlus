@@ -249,12 +249,12 @@ if (ENABLE_VULKAN)
         renderer_vulkan/vk_instance.h
         renderer_vulkan/vk_pipeline_cache.cpp
         renderer_vulkan/vk_pipeline_cache.h
-        $<$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>:renderer_vulkan/vk_platform.cpp>
+        $<$<OR:$<BOOL:${ANDROID}>,$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>>:renderer_vulkan/vk_platform.cpp>
         renderer_vulkan/vk_platform.h
-        $<$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>:renderer_vulkan/vk_front_buffer.cpp>
-        $<$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>:renderer_vulkan/vk_front_buffer.h>
-        $<$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>:renderer_vulkan/vk_present_window.cpp>
-        $<$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>:renderer_vulkan/vk_present_window.h>
+        $<$<OR:$<BOOL:${ANDROID}>,$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>>:renderer_vulkan/vk_front_buffer.cpp>
+        $<$<OR:$<BOOL:${ANDROID}>,$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>>:renderer_vulkan/vk_front_buffer.h>
+        $<$<OR:$<BOOL:${ANDROID}>,$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>>:renderer_vulkan/vk_present_window.cpp>
+        $<$<OR:$<BOOL:${ANDROID}>,$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>>:renderer_vulkan/vk_present_window.h>
         renderer_vulkan/vk_render_manager.cpp
         renderer_vulkan/vk_render_manager.h
         renderer_vulkan/vk_render_pass_policy.h
@@ -268,8 +268,8 @@ if (ENABLE_VULKAN)
         renderer_vulkan/vk_stand_in.h
         renderer_vulkan/vk_stream_buffer.cpp
         renderer_vulkan/vk_stream_buffer.h
-        $<$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>:renderer_vulkan/vk_swapchain.cpp>
-        $<$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>:renderer_vulkan/vk_swapchain.h>
+        $<$<OR:$<BOOL:${ANDROID}>,$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>>:renderer_vulkan/vk_swapchain.cpp>
+        $<$<OR:$<BOOL:${ANDROID}>,$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>>:renderer_vulkan/vk_swapchain.h>
         renderer_vulkan/vk_texture_runtime.cpp
         renderer_vulkan/vk_texture_runtime.h
         shader/generator/spv_fs_shader_gen.cpp

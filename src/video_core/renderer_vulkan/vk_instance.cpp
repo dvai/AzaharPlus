@@ -594,7 +594,7 @@ bool Instance::CreateDevice() {
         return false;
     }
 
-#ifndef HAVE_LIBRETRO
+#if !defined(HAVE_LIBRETRO) || defined(ANDROID)
     // Find graphics queue family. LibRetro builds skip this since queue_family_index
     // is already set by LibRetroVKInstance from the frontend-provided context.
     bool graphics_queue_found = false;
@@ -789,7 +789,7 @@ bool Instance::CreateDevice() {
         }
     }
 
-#ifdef HAVE_LIBRETRO
+#if defined(HAVE_LIBRETRO) && !defined(ANDROID)
     // LibRetro builds: device already created by frontend, just return after feature detection
     return true;
 #else

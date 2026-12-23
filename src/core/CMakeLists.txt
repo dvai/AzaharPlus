@@ -601,8 +601,7 @@ target_sources(citra_core PRIVATE
     arm/nce/nce_support.cpp
     arm/nce/nce_support.h
 )
-# The Android Libretro package has no companion 32-bit NCE runner.
-if (ANDROID AND NOT ENABLE_LIBRETRO AND "arm64" IN_LIST ARCHITECTURE)
+if (ANDROID AND "arm64" IN_LIST ARCHITECTURE)
     target_compile_definitions(citra_core PRIVATE CITRA_NCE=1)
     target_sources(citra_core PRIVATE
         arm/nce/arm_nce.cpp

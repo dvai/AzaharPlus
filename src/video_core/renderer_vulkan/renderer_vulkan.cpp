@@ -2259,7 +2259,7 @@ void RendererVulkan::ReportGpuTime() {
 }
 
 bool RendererVulkan::AlwaysLimitsFramesAheadOfGpu() const {
-#ifdef HAVE_LIBRETRO
+#if defined(HAVE_LIBRETRO) && !defined(ANDROID)
     return false;
 #else
     // The emulation no longer waits for the render thread at every VBlank, which used to hold

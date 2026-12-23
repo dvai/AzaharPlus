@@ -72,7 +72,8 @@ struct AndroidFrontApi {
                       enum ASurfaceTransactionTransparency){};
     void (*tx_geom)(ASurfaceTransaction*, ASurfaceControl*, const ARect&, const ARect&, int32_t){};
     void (*tx_damage)(ASurfaceTransaction*, ASurfaceControl*, const ARect*, uint32_t){};
-    void (*tx_on_complete)(ASurfaceTransaction*, void*, ASurfaceTransaction_OnComplete){};
+    // The callback typedef is gated at API 29 even for this dynamically resolved function.
+    void (*tx_on_complete)(ASurfaceTransaction*, void*, void (*)(void*, ASurfaceTransactionStats*)){};
     int (*stats_prev_rel_fd)(ASurfaceTransactionStats*, ASurfaceControl*){};
 
     ALooper* (*looper_prepare)(int){};
@@ -238,6 +239,10 @@ void SetDisplayRefreshRates(f32 active_hz, f32 max_supported_hz, bool is_seconda
 bool FrontBuffer::IsDisplayEligibleNow(bool is_main_window, bool is_low_refresh_rate,
                                        bool is_vsync_enabled, double frame_limit_percent) {
 #ifdef ANDROID
+#ifdef HAVE_LIBRETRO
+    // The image reader is a consumer queue, not a display surface.
+    return false;
+#endif
     const bool enabled = Settings::IsDirectFrontBufferEnabled();
     if (!enabled) {
         return false;

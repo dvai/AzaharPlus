@@ -194,6 +194,17 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
         "100"
     },
 
+#ifdef ANDROID
+    {
+        "citra_use_native_execution",
+        "Native Code Execution (NCE)",
+        "NCE",
+        "Use the installed ARM32 runner on supported Android devices. Falls back to Dynarmic. Restart required.",
+        nullptr, config::category::cpu,
+        { { "disabled", "Off" }, { "enabled", "On (experimental)" }, { nullptr, nullptr } },
+        "disabled"
+    },
+#endif
     // System Category
     {
         config::system::is_new_3ds,
@@ -291,6 +302,17 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
         "auto"
     },
 
+#if defined(ANDROID) && defined(ENABLE_VULKAN)
+    {
+        "citra_vulkan_driver",
+        "Vulkan Driver",
+        "Vulkan Driver",
+        "Use RF's Turnip A650 driver on compatible Adreno hardware with Android 11 or later. Restart required.",
+        nullptr, config::category::graphics,
+        { { "system", "System" }, { "turnip", "Turnip A650 v53" }, { nullptr, nullptr } },
+        "system"
+    },
+#endif
     // Graphics Category
     {
         config::graphics::graphics_api,
@@ -821,6 +843,10 @@ void RegisterCoreOptions(void) {
 }
 
 static void ParseCpuOptions(void) {
+#ifdef ANDROID
+    Settings::values.use_native_execution =
+        LibRetro::FetchVariable("citra_use_native_execution", "disabled") == "enabled";
+#endif
     Settings::values.use_cpu_jit =
 #ifdef IOS
         false;

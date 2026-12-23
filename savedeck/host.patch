@@ -46,7 +46,7 @@ index 44df3589..3cc0cbff 100644
              case "armsx2": return "ARMSX2";
              case ARMSX3: return "ARMSX3";
 diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinCoreManager.java b/app/src/main/java/com/savedeck/app/player/BuiltinCoreManager.java
-index bb04b0d8..7e924cbf 100644
+index bb04b0d8..97888f62 100644
 --- a/app/src/main/java/com/savedeck/app/player/BuiltinCoreManager.java
 +++ b/app/src/main/java/com/savedeck/app/player/BuiltinCoreManager.java
 @@ -184,5 +184,5 @@ public final class BuiltinCoreManager {
@@ -56,13 +56,40 @@ index bb04b0d8..7e924cbf 100644
 +        if (RetroArchCoreCatalog.isBuiltinAzahar(safe) && !"arm64-v8a".equals(preferredAbi())) {
              throw new IOException(context.getString(R.string.loc_core_azahar_requirements));
          }
-@@ -287,5 +287,5 @@ public final class BuiltinCoreManager {
+@@ -205,5 +205,6 @@ public final class BuiltinCoreManager {
+             return target;
+         }
+-        if (!needsUpdate(readRecordedSha(target), remote.sha256)) {
++        if (!needsUpdate(readRecordedSha(target), remote.sha256)
++                && (!RetroArchCoreCatalog.AZAHAR_RF.equals(safe) || AzaharRfDriver.installed(target))) {
+             return target;
+         }
+@@ -287,5 +288,5 @@ public final class BuiltinCoreManager {
              // This custom core is not available on the Libretro buildbot.
              if (RetroArchCoreCatalog.DS_HD.equals(safe)
 -                    || RetroArchCoreCatalog.AZAHAR_PLUS.equals(safe)) throw mirrorFailure;
 +                    || RetroArchCoreCatalog.isBuiltinAzahar(safe)) throw mirrorFailure;
              checkDownloadInterrupted();
              if (listener != null) listener.onProgress(SaveDeckApplication.textOr(R.string.loc_core_connecting_fallback, "正在连接备用下载源…"), -1);
+diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinCoreMirror.java b/app/src/main/java/com/savedeck/app/player/BuiltinCoreMirror.java
+index e46670af..76fbcb3b 100644
+--- a/app/src/main/java/com/savedeck/app/player/BuiltinCoreMirror.java
++++ b/app/src/main/java/com/savedeck/app/player/BuiltinCoreMirror.java
+@@ -4,4 +4,5 @@ import com.savedeck.app.R;
+ 
+ import com.savedeck.app.BuildConfig;
++import com.savedeck.app.emulator.RetroArchCoreCatalog;
+ 
+ import org.json.JSONException;
+@@ -58,4 +59,8 @@ final class BuiltinCoreMirror {
+     static void download(Archive archive, String name, File pending, BuiltinCoreManager.ProgressListener listener)
+             throws IOException {
++        if (RetroArchCoreCatalog.AZAHAR_RF.equals(name)) {
++            AzaharRfDriver.install(archive, pending, listener);
++            return;
++        }
+         download(archive, listener, zip -> BuiltinCoreManager.copyCoreMember(zip, pending, name));
+     }
 diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerActivity.java b/app/src/main/java/com/savedeck/app/player/BuiltinPlayerActivity.java
 index 2723e3d2..04af4e45 100644
 --- a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerActivity.java
@@ -88,6 +115,85 @@ index 2723e3d2..04af4e45 100644
 +        if (RetroArchCoreCatalog.isBuiltinAzahar(coreFilename)) {
              sticks = sticks.withVirtualCirclePad(touchNormal);
          }
+diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerMenuView.java b/app/src/main/java/com/savedeck/app/player/BuiltinPlayerMenuView.java
+index 46a2628d..dc2bc8ea 100644
+--- a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerMenuView.java
++++ b/app/src/main/java/com/savedeck/app/player/BuiltinPlayerMenuView.java
+@@ -3158,5 +3158,11 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
+                 final String key = obj.optString("key");
+                 if (NdsScreenOptions.managesLayoutOption(coreTag, key)) continue;
+-                final String desc = obj.optString("desc", key);
++                boolean rf = "azaharrf".equals(coreTag);
++                final String desc = !rf ? obj.optString("desc", key) : switch (key) {
++                    case "citra_graphics_api" -> english ? "Graphics API" : "图形后端";
++                    case "citra_vulkan_driver" -> english ? "Vulkan driver" : "Vulkan 驱动";
++                    case "citra_use_native_execution" -> english ? "Native execution (NCE)" : "原生执行（NCE）";
++                    default -> obj.optString("desc", key);
++                };
+                 final String curVal = savedOptions.containsKey(key) ? savedOptions.get(key) : obj.optString("value");
+                 final JSONArray values = obj.optJSONArray("values");
+@@ -3170,4 +3176,9 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
+                     String v = item.optString("v");
+                     String l = item.optString("l", v);
++                    if (rf && !english) {
++                        if (key.equals("citra_use_native_execution")) l = v.equals("enabled") ? "开启（实验性）" : "关闭";
++                        if (key.equals("citra_vulkan_driver") && v.equals("system")) l = "系统驱动";
++                        if (key.equals("citra_graphics_api") && v.equals("auto")) l = "自动";
++                    }
+                     vals.add(v);
+                     labels.add(l);
+@@ -3178,4 +3189,8 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
+                     idxHolder[0] = (idxHolder[0] + 1) % vals.size();
+                     cb.onSetCoreOption(key, vals.get(idxHolder[0]));
++                    if (rf && (key.equals("citra_graphics_api") || key.equals("citra_vulkan_driver")
++                            || key.equals("citra_use_native_execution"))) {
++                        cb.showToast(text(R.string.loc_player_render_resolution_restart));
++                    }
+                 }));
+                 renderedCount++;
+@@ -3430,6 +3445,17 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
+         final int[] currentIdx = {Math.max(0, Math.min(labels.length - 1, initialIdx))};
+         final List<TextView> pills = new ArrayList<>();
+-        LinearLayout group = new LinearLayout(context);
+-        group.setOrientation(LinearLayout.HORIZONTAL);
++        // Quarter-step resolution scales need several rows on a phone.
++        final int columns = 4;
++        final boolean wrap = stacked && labels.length > 5;
++        ViewGroup group;
++        if (wrap) {
++            GridLayout grid = new GridLayout(context);
++            grid.setColumnCount(columns);
++            group = grid;
++        } else {
++            LinearLayout strip = new LinearLayout(context);
++            strip.setOrientation(LinearLayout.HORIZONTAL);
++            group = strip;
++        }
+         group.setPadding(dp(3), dp(3), dp(3), dp(3));
+         group.setBackground(SaveDeckFocusSurfaces.segmentTrack(context, SaveDeckPalette.SURFACE_HIGH, 10));
+@@ -3457,10 +3483,20 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
+             });
+             pills.add(pill);
+-            group.addView(pill);
++            if (wrap) {
++                GridLayout.LayoutParams cell = new GridLayout.LayoutParams(
++                        GridLayout.spec(i / columns), GridLayout.spec(i % columns, 1f));
++                cell.width = 0;
++                cell.setGravity(Gravity.FILL_HORIZONTAL);
++                pill.setGravity(Gravity.CENTER);
++                pill.setMinHeight(dp(36));
++                group.addView(pill, cell);
++            } else {
++                group.addView(pill);
++            }
+         }
+         refreshPills.run();
+         if (stacked) {
+             LinearLayout.LayoutParams groupLp = new LinearLayout.LayoutParams(
+-                    LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
++                    wrap ? LayoutParams.MATCH_PARENT : LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+             groupLp.topMargin = dp(8);
+             row.addView(group, groupLp);
 diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerPrefs.java b/app/src/main/java/com/savedeck/app/player/BuiltinPlayerPrefs.java
 index 86d0a5b5..8caee473 100644
 --- a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerPrefs.java
@@ -195,25 +301,118 @@ index d0d49f90..0d03a239 100644
 +        boolean azahar = RetroArchCoreCatalog.isAzaharTag(core);
          boolean melon = MelonDsSaves.supports(core);
          // A legacy archive can contain both working copies. Prefer the canonical
+diff --git a/app/src/main/java/com/savedeck/app/player/AzaharRfDriver.java b/app/src/main/java/com/savedeck/app/player/AzaharRfDriver.java
+new file mode 100644
+index 00000000..49edd2aa
+--- /dev/null
++++ b/app/src/main/java/com/savedeck/app/player/AzaharRfDriver.java
+@@ -0,0 +1,87 @@
++package com.savedeck.app.player;
++
++import com.savedeck.app.SaveDeckApplication;
++import com.savedeck.app.R;
++import com.savedeck.app.emulator.RetroArchCoreCatalog;
++
++import java.io.File;
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.nio.file.Files;
++import java.nio.file.StandardCopyOption;
++import java.util.Arrays;
++import java.util.HashSet;
++import java.util.Set;
++import java.util.zip.ZipEntry;
++import java.util.zip.ZipInputStream;
++
++/** Only install the RF release's own driver and helpers, after whole-archive verification. */
++final class AzaharRfDriver {
++    private static final String FOLDER = "rf-turnip-v53";
++    private static final String[] LIBRARIES = {
++            "libvulkan_freedreno.so", "libhook_impl.so", "libmain_hook.so"
++    };
++
++    private AzaharRfDriver() {}
++
++    static boolean installed(File core) {
++        File directory = new File(core.getParentFile(), FOLDER);
++        for (String name : LIBRARIES) {
++            if (!BuiltinCoreManager.isValidElf(new File(directory, name), "arm64-v8a")) return false;
++        }
++        return true;
++    }
++
++    static void install(BuiltinCoreMirror.Archive archive, File pending,
++                        BuiltinCoreManager.ProgressListener listener) throws IOException {
++        File parent = pending.getParentFile();
++        File temporary = Files.createTempDirectory(parent.toPath(), "rf-install-").toFile();
++        try {
++            BuiltinCoreMirror.download(archive, listener, zip -> unpack(zip, temporary, pending));
++            File destination = new File(parent, FOLDER);
++            Files.createDirectories(destination.toPath());
++            // Use fixed, versioned names. Existing clients can still run the GLES core alone.
++            for (String name : LIBRARIES) {
++                BuiltinCoreManager.checkDownloadInterrupted();
++                Files.move(new File(temporary, name).toPath(), new File(destination, name).toPath(),
++                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
++            }
++        } finally {
++            for (String name : LIBRARIES) new File(temporary, name).delete();
++            temporary.delete();
++        }
++    }
++
++    static void unpack(ZipInputStream zip, File directory, File pending) throws IOException {
++        Set<String> needed = new HashSet<>(Arrays.asList(LIBRARIES));
++        needed.add(RetroArchCoreCatalog.AZAHAR_RF);
++        byte[] buffer = new byte[64 * 1024];
++        for (ZipEntry entry; (entry = zip.getNextEntry()) != null;) {
++            if (entry.isDirectory()) continue;
++            String path = entry.getName();
++            boolean core = RetroArchCoreCatalog.AZAHAR_RF.equals(path);
++            if (!core && !path.startsWith(FOLDER + "/")) continue;
++            String name = core ? path : path.substring(FOLDER.length() + 1);
++            if (core != name.equals(RetroArchCoreCatalog.AZAHAR_RF) || !needed.remove(name)) throw invalid();
++            File target = core ? pending : new File(directory, name);
++            long size = 0;
++            try (FileOutputStream stream = new FileOutputStream(target)) {
++                for (int n; (n = zip.read(buffer)) != -1;) {
++                    BuiltinCoreManager.checkDownloadInterrupted();
++                    size += n;
++                    if (size > 128L * 1024 * 1024) throw invalid();
++                    stream.write(buffer, 0, n);
++                }
++            }
++            if (!BuiltinCoreManager.isValidElf(target, "arm64-v8a")) throw invalid();
++            if (!core && !target.setReadOnly()) throw invalid();
++            if (needed.isEmpty()) return;
++        }
++        throw invalid();
++    }
++
++    private static IOException invalid() {
++        return new IOException(SaveDeckApplication.textOr(R.string.loc_core_corrupt_or_arch_mismatch,
++                "%1$s 核心文件损坏或架构不匹配", "Azahar RF"));
++    }
++}
 diff --git a/app/src/main/res/values-zh/localized_strings.xml b/app/src/main/res/values-zh/localized_strings.xml
-index 4890f53f..9c98fe0d 100644
+index 4890f53f..e2583756 100644
 --- a/app/src/main/res/values-zh/localized_strings.xml
 +++ b/app/src/main/res/values-zh/localized_strings.xml
 @@ -226,3 +226,5 @@
      <string name="loc_core_azahar_plus">Azahar Plus</string>
 -    <string name="loc_core_azahar_requirements">Azahar Plus 需要 ARM64 和 OpenGL ES 3.2。请选择 .3ds、.cci 等游戏文件，无法直接运行 CIA 安装包。</string>
 +    <string name="loc_core_azahar_rf">Azahar RF · Adreno 实验版</string>
-+    <string name="loc_core_azahar_rf_notice">Azahar RF 是 rfandango 基于 Azahar 和 Citra 开发的实验分支，面向高通 Adreno GPU。版权归各项目贡献者所有。SaveDeck 接入 Android ARM64 Libretro 和 OpenGL ES 3.2，使用 Dynarmic，不附带独立应用的 Turnip 驱动和 32 位 NCE 辅助程序。分发包附带源码、补丁和构建脚本。软件不提供任何担保。</string>
++    <string name="loc_core_azahar_rf_notice">Azahar RF 是 rfandango 基于 Citra 和 Azahar 开发的 Adreno 实验分支。SaveDeck r2 支持 OpenGL ES 3.2 和 Vulkan 1.1。选用 Turnip A650 v53 需要 Android 11 或更高版本。NCE 需要应用随附的 ARM32 辅助程序、JIT 及支持 32 位代码的设备和系统。更改后请重新打开游戏。下载包内附源码和构建说明。版权归相应贡献者所有，软件不提供任何担保。</string>
 +    <string name="loc_core_azahar_requirements">内置 3DS 核心需要 ARM64 和 OpenGL ES 3.2。请选择 .3ds、.cci 等游戏文件，无法直接运行 CIA 安装包。</string>
      <string name="loc_core_rec_prefix">"推荐 · "</string>
 diff --git a/app/src/main/res/values/localized_strings.xml b/app/src/main/res/values/localized_strings.xml
-index 0dd7b01a..74fdfee4 100644
+index 0dd7b01a..0c06f527 100644
 --- a/app/src/main/res/values/localized_strings.xml
 +++ b/app/src/main/res/values/localized_strings.xml
 @@ -226,3 +226,5 @@
      <string name="loc_core_azahar_plus">Azahar Plus</string>
 -    <string name="loc_core_azahar_requirements">Azahar Plus requires ARM64 and OpenGL ES 3.2. Open a supported game file such as .3ds or .cci. CIA installers cannot be launched directly.</string>
 +    <string name="loc_core_azahar_rf">Azahar RF · Adreno (experimental)</string>
-+    <string name="loc_core_azahar_rf_notice">Azahar RF is an experimental fork by rfandango based on Azahar and Citra for Qualcomm Adreno GPUs. Copyright belongs to the respective contributors. SaveDeck uses Android ARM64 Libretro, OpenGL ES 3.2 and Dynarmic. The standalone Turnip driver and 32-bit NCE runner are excluded. Source, patches and build scripts accompany the core. Distributed without warranty.</string>
++    <string name="loc_core_azahar_rf_notice">Azahar RF is an experimental Adreno fork by rfandango based on Citra and Azahar. SaveDeck r2 supports OpenGL ES 3.2 and Vulkan 1.1. The optional Turnip A650 v53 driver requires Android 11 or later. NCE requires the installed ARM32 helper, JIT and compatible hardware and OS. Reopen the game after changing these settings. The core download includes source and build instructions. Copyright belongs to the respective contributors. No warranty.</string>
 +    <string name="loc_core_azahar_requirements">Built-in 3DS cores require ARM64 and OpenGL ES 3.2. Open a supported game file such as .3ds or .cci. CIA installers cannot be launched directly.</string>
      <string name="loc_core_rec_prefix">"Recommended · "</string>

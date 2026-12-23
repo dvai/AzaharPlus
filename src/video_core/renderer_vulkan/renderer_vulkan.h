@@ -12,7 +12,7 @@
 #include "common/common_types.h"
 #include "common/math_util.h"
 #include "video_core/renderer_base.h"
-#ifdef HAVE_LIBRETRO
+#if defined(HAVE_LIBRETRO) && !defined(ANDROID)
 #include "citra_libretro/libretro_vk.h"
 #else
 #include "video_core/renderer_vulkan/vk_instance.h"
@@ -216,7 +216,7 @@ private:
     Memory::MemorySystem& memory;
     Pica::PicaCore& pica;
 
-#ifdef HAVE_LIBRETRO
+#if defined(HAVE_LIBRETRO) && !defined(ANDROID)
     LibRetroVKInstance instance;
 #else
     Instance instance;

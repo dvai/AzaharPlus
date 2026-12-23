@@ -18,7 +18,7 @@
 #include "video_core/frame_state_dump.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
-#ifdef HAVE_LIBRETRO
+#if defined(HAVE_LIBRETRO) && !defined(ANDROID)
 #include "citra_libretro/libretro_vk.h"
 #endif
 
@@ -30,7 +30,7 @@ namespace Vulkan {
 namespace {
 
 std::unique_ptr<MasterSemaphore> MakeMasterSemaphore(const Instance& instance) {
-#ifdef HAVE_LIBRETRO
+#if defined(HAVE_LIBRETRO) && !defined(ANDROID)
     return CreateLibRetroMasterSemaphore(instance);
 #else
     if (instance.IsTimelineSemaphoreSupported()) {
