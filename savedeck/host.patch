@@ -116,14 +116,20 @@ index 2723e3d2..04af4e45 100644
              sticks = sticks.withVirtualCirclePad(touchNormal);
          }
 diff --git a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerMenuView.java b/app/src/main/java/com/savedeck/app/player/BuiltinPlayerMenuView.java
-index 46a2628d..dc2bc8ea 100644
+index 46a2628d..eff4424e 100644
 --- a/app/src/main/java/com/savedeck/app/player/BuiltinPlayerMenuView.java
 +++ b/app/src/main/java/com/savedeck/app/player/BuiltinPlayerMenuView.java
-@@ -3158,5 +3158,11 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
+@@ -3136,4 +3136,6 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
+ 
+     private void renderCoreSection() {
++        boolean rf = "azaharrf".equals(coreTag);
++        boolean english = com.savedeck.app.SaveDeckApplication.isEnglish();
+         int diskCount = cb.getDiskCount();
+         if (diskCount > 1) {
+@@ -3158,5 +3160,10 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
                  final String key = obj.optString("key");
                  if (NdsScreenOptions.managesLayoutOption(coreTag, key)) continue;
 -                final String desc = obj.optString("desc", key);
-+                boolean rf = "azaharrf".equals(coreTag);
 +                final String desc = !rf ? obj.optString("desc", key) : switch (key) {
 +                    case "citra_graphics_api" -> english ? "Graphics API" : "图形后端";
 +                    case "citra_vulkan_driver" -> english ? "Vulkan driver" : "Vulkan 驱动";
@@ -132,7 +138,7 @@ index 46a2628d..dc2bc8ea 100644
 +                };
                  final String curVal = savedOptions.containsKey(key) ? savedOptions.get(key) : obj.optString("value");
                  final JSONArray values = obj.optJSONArray("values");
-@@ -3170,4 +3176,9 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
+@@ -3170,4 +3177,9 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
                      String v = item.optString("v");
                      String l = item.optString("l", v);
 +                    if (rf && !english) {
@@ -142,7 +148,7 @@ index 46a2628d..dc2bc8ea 100644
 +                    }
                      vals.add(v);
                      labels.add(l);
-@@ -3178,4 +3189,8 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
+@@ -3178,4 +3190,8 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
                      idxHolder[0] = (idxHolder[0] + 1) % vals.size();
                      cb.onSetCoreOption(key, vals.get(idxHolder[0]));
 +                    if (rf && (key.equals("citra_graphics_api") || key.equals("citra_vulkan_driver")
@@ -151,7 +157,7 @@ index 46a2628d..dc2bc8ea 100644
 +                    }
                  }));
                  renderedCount++;
-@@ -3430,6 +3445,17 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
+@@ -3430,6 +3446,17 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
          final int[] currentIdx = {Math.max(0, Math.min(labels.length - 1, initialIdx))};
          final List<TextView> pills = new ArrayList<>();
 -        LinearLayout group = new LinearLayout(context);
@@ -171,7 +177,7 @@ index 46a2628d..dc2bc8ea 100644
 +        }
          group.setPadding(dp(3), dp(3), dp(3), dp(3));
          group.setBackground(SaveDeckFocusSurfaces.segmentTrack(context, SaveDeckPalette.SURFACE_HIGH, 10));
-@@ -3457,10 +3483,20 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
+@@ -3457,10 +3484,20 @@ public final class BuiltinPlayerMenuView extends FrameLayout {
              });
              pills.add(pill);
 -            group.addView(pill);
