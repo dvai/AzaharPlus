@@ -35,8 +35,8 @@ layout (binding = 1, std140) uniform vs_data {
 #endif
     bool enable_clip1;
     bool flip_viewport;
-    float depth_scale;
-    float depth_offset;
+    float vs_depth_scale;
+    float vs_depth_offset;
     vec4 clip_coef;
 )"
 #ifdef ENABLE_FREECAM
@@ -109,7 +109,7 @@ static std::string VSUniformBlockDef(bool wide) {
 /// the PICA has it. Every vertex stage gives it; a fragment shader takes it where the draw has
 /// W-buffering.
 constexpr std::string_view WDepthOutput =
-    "    w_depth = vtx_pos.z * depth_scale + depth_offset * vtx_pos.w;\n";
+    "    w_depth = vtx_pos.z * vs_depth_scale + vs_depth_offset * vtx_pos.w;\n";
 
 static std::string PositionOutput(bool wide) {
     std::string position = "vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w)";
